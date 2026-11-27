@@ -2,6 +2,8 @@
 
 A WhatsApp bot that a friend group uses as shared memory. You save ideas, decisions and tasks in the group chat, and later find them by asking in plain language. Search works by meaning, so "what colors did we pick?" finds "let's use warm orange tones for the site".
 
+**Demo video:** https://youtu.be/QEITWa3oxZo
+
 Built by Sound Wave with Claude Code.
 
 ## What it does
