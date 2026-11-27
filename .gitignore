@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.mcp.json
+auth_info_baileys/
+auth_old/
+supabase/.temp/
+SAMPLEVAULT-GUIDE.md
