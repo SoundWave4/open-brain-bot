@@ -1,8 +1,8 @@
-const { generateEmbedding } = require('../services/embeddings');
-const { searchThoughts } = require('../services/supabase');
-const { answerQuery } = require('../services/claude');
+import { generateEmbedding } from '../services/embeddings';
+import { searchThoughts } from '../services/supabase';
+import { answerQuery } from '../services/claude';
 
-async function handleQuery(question) {
+async function handleQuery(question: string): Promise<string> {
   const embedding = await generateEmbedding(question);
   const results = await searchThoughts(embedding, 10);
 
@@ -13,4 +13,4 @@ async function handleQuery(question) {
   return await answerQuery(question, results);
 }
 
-module.exports = { handleQuery };
+export { handleQuery };

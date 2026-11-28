@@ -1,6 +1,8 @@
+import type { ParsedCommand } from '../types';
+
 const MAX_LENGTH = 2000;
 
-function parseCommand(text) {
+function parseCommand(text: string | null | undefined): ParsedCommand | null {
   if (!text) return null;
 
   const trimmed = text.trim();
@@ -89,4 +91,4 @@ function parseCommand(text) {
   return null;
 }
 
-module.exports = { parseCommand };
+export { parseCommand };

@@ -1,6 +1,6 @@
-require('dotenv').config();
+import 'dotenv/config';
 
-const { startWhatsApp } = require('./whatsapp');
+import { startWhatsApp } from './whatsapp';
 
 console.log('Starting Open Brain bot...');
 startWhatsApp();

@@ -3,18 +3,17 @@
 // as tools for Claude Desktop and Claude Code.
 // Launched as a subprocess, communicates via stdin/stdout (stdio transport).
 // Uses console.error for logging (stdout is reserved for MCP protocol).
-require('dotenv').config();
+import 'dotenv/config';
+import { supabase, saveThought, searchThoughts } from './services/supabase';
+import { generateEmbedding } from './services/embeddings';
+import { extractMetadata } from './services/claude';
+import type { Thought } from './types';
 
 async function main() {
   // Dynamic imports for ESM-only packages
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
   const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { z } = await import('zod');
-
-  // Local CJS modules
-  const { supabase, saveThought, searchThoughts } = require('./services/supabase');
-  const { generateEmbedding } = require('./services/embeddings');
-  const { extractMetadata } = require('./services/claude');
 
   const server = new McpServer({
     name: 'open-brain',
@@ -37,7 +36,7 @@ async function main() {
       if (!results || results.length === 0) {
         return { content: [{ type: 'text', text: 'No matching thoughts found.' }] };
       }
-      const formatted = results.map((t, i) => {
+      const formatted = results.map((t: Thought, i: number) => {
         const date = new Date(t.created_at).toLocaleDateString('en-GB');
         return `${i + 1}. [${t.type}] ${t.content}\n   Author: ${t.author} | Date: ${date} | Topics: ${(t.topics || []).join(', ') || 'none'}`;
       }).join('\n\n');
@@ -134,9 +133,9 @@ async function main() {
         .from('thoughts')
         .select('topics, type, author');
 
-      const topicCounts = {};
-      const typeCounts = {};
-      const authorCounts = {};
+      const topicCounts: Record<string, number> = {};
+      const typeCounts: Record<string, number> = {};
+      const authorCounts: Record<string, number> = {};
       for (const t of thoughts || []) {
         if (t.topics) {
           for (const topic of t.topics) {

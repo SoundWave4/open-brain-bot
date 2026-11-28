@@ -1,6 +1,6 @@
-const { supabase } = require('../services/supabase');
+import { supabase } from '../services/supabase';
 
-async function handleEdit(args, author) {
+async function handleEdit(args: string, author: string): Promise<string> {
   // Parse: /edit type idea  OR  /edit text new text here
   const spaceIdx = args.indexOf(' ');
   if (spaceIdx === -1) {
@@ -36,7 +36,7 @@ async function handleEdit(args, author) {
   }
 
   const thought = thoughts[0];
-  const updateData = {};
+  const updateData: { type?: string; content?: string } = {};
 
   if (field === 'type') {
     updateData.type = newValue.toLowerCase();
@@ -59,4 +59,4 @@ async function handleEdit(args, author) {
   }
 }
 
-module.exports = { handleEdit };
+export { handleEdit };

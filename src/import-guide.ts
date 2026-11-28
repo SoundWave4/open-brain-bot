@@ -1,16 +1,16 @@
-require('dotenv').config();
-const fs = require('fs');
-const path = require('path');
-const { extractMetadata } = require('../src/services/claude');
-const { generateEmbedding } = require('../src/services/embeddings');
-const { saveThought } = require('../src/services/supabase');
+import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import { extractMetadata } from './services/claude';
+import { generateEmbedding } from './services/embeddings';
+import { saveThought } from './services/supabase';
 
 const GUIDE_PATH = path.join(__dirname, '..', 'SAMPLEVAULT-GUIDE.md');
 
-function splitIntoChunks(text) {
+function splitIntoChunks(text: string): string[] {
   // Split on --- separators (major sections)
   const rawSections = text.split(/\n---\n/);
-  const chunks = [];
+  const chunks: string[] = [];
 
   for (const section of rawSections) {
     const trimmed = section.trim();
@@ -70,7 +70,7 @@ async function importGuide() {
 
       console.log(`  Saved! Type: ${metadata.type}, Topics: ${(metadata.topics || []).join(', ')}`);
     } catch (err) {
-      console.error(`  ERROR: ${err.message}`);
+      console.error(`  ERROR: ${(err as { message?: string }).message}`);
     }
 
     // Small delay to avoid rate limits

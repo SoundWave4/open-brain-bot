@@ -1,11 +1,12 @@
-const { createClient } = require('@supabase/supabase-js');
+import { createClient } from '@supabase/supabase-js';
+import type { NewThought, Thought, DailyMessage } from '../types';
 
 const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_KEY
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_KEY!
 );
 
-async function saveThought(thought) {
+async function saveThought(thought: NewThought): Promise<Thought> {
   const { data, error } = await supabase
     .from('thoughts')
     .insert(thought)
@@ -15,7 +16,7 @@ async function saveThought(thought) {
   return data[0];
 }
 
-async function searchThoughts(embedding, limit = 10) {
+async function searchThoughts(embedding: number[], limit = 10): Promise<Thought[]> {
   const { data, error } = await supabase
     .rpc('match_thoughts', {
       query_embedding: embedding,
@@ -27,22 +28,22 @@ async function searchThoughts(embedding, limit = 10) {
   return data;
 }
 
-async function storeDailyMessage(message) {
+async function storeDailyMessage(message: { chat_id: string; text: string; author: string }): Promise<void> {
   const { error } = await supabase
     .from('daily_messages')
     .insert(message);
   if (error) throw error;
 }
 
-async function getActiveDailyChats() {
+async function getActiveDailyChats(): Promise<string[]> {
   const { data, error } = await supabase
     .from('daily_messages')
     .select('chat_id');
   if (error) throw error;
-  return [...new Set((data || []).map(d => d.chat_id))];
+  return [...new Set((data || []).map((d: { chat_id: string }) => d.chat_id))];
 }
 
-async function getDailyMessages(chatId) {
+async function getDailyMessages(chatId: string): Promise<DailyMessage[]> {
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase
     .from('daily_messages')
@@ -54,7 +55,7 @@ async function getDailyMessages(chatId) {
   return data || [];
 }
 
-async function clearDailyMessages(chatId) {
+async function clearDailyMessages(chatId: string): Promise<void> {
   // Only delete messages older than 3 days (keep recent ones for /collect)
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
   const { error } = await supabase
@@ -65,7 +66,7 @@ async function clearDailyMessages(chatId) {
   if (error) throw error;
 }
 
-async function getRecentDailyMessages(chatId, limit = 15) {
+async function getRecentDailyMessages(chatId: string, limit = 15): Promise<DailyMessage[]> {
   const { data, error } = await supabase
     .from('daily_messages')
     .select('text, author, created_at')
@@ -76,4 +77,4 @@ async function getRecentDailyMessages(chatId, limit = 15) {
   return (data || []).reverse();
 }
 
-module.exports = { supabase, saveThought, searchThoughts, storeDailyMessage, getActiveDailyChats, getDailyMessages, clearDailyMessages, getRecentDailyMessages };
+export { supabase, saveThought, searchThoughts, storeDailyMessage, getActiveDailyChats, getDailyMessages, clearDailyMessages, getRecentDailyMessages };

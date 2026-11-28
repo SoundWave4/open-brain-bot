@@ -1,19 +1,20 @@
-const Anthropic = require('@anthropic-ai/sdk');
+import Anthropic from '@anthropic-ai/sdk';
+import type { ChatMessage } from '../types';
 
 const client = new Anthropic();
 
 // In-memory conversation history per chat (keyed by remoteJid)
-const histories = new Map();
+const histories = new Map<string, ChatMessage[]>();
 const MAX_HISTORY = 20; // keep last 20 messages (10 exchanges)
 
-function getHistory(chatId) {
+function getHistory(chatId: string): ChatMessage[] {
   if (!histories.has(chatId)) {
     histories.set(chatId, []);
   }
-  return histories.get(chatId);
+  return histories.get(chatId)!;
 }
 
-function addToHistory(chatId, role, content) {
+function addToHistory(chatId: string, role: ChatMessage['role'], content: string): void {
   const history = getHistory(chatId);
   history.push({ role, content });
   // Trim to max
@@ -23,27 +24,27 @@ function addToHistory(chatId, role, content) {
 }
 
 // Called by /ask to inject results into chat context
-function injectQueryContext(chatId, question, answer) {
+function injectQueryContext(chatId: string, question: string, answer: string): void {
   addToHistory(chatId, 'user', `[/ask] ${question}`);
   addToHistory(chatId, 'assistant', answer);
 }
 
 // Called by /save to inject what was saved into chat context
-function injectSaveContext(chatId, text, reply) {
+function injectSaveContext(chatId: string, text: string, reply: string): void {
   addToHistory(chatId, 'user', `[/save] ${text}`);
   addToHistory(chatId, 'assistant', reply);
 }
 
 // Called by /search to inject web search results into chat context
-function injectSearchContext(chatId, query, reply) {
+function injectSearchContext(chatId: string, query: string, reply: string): void {
   addToHistory(chatId, 'user', `[/search] ${query}`);
   addToHistory(chatId, 'assistant', reply);
 }
 
-async function handleChat(text, chatId, imageBase64 = null) {
+async function handleChat(text: string, chatId: string, imageBase64: string | null = null): Promise<string> {
   // Build the user message content
-  let userContent;
-  let historyText;
+  let userContent: string | Anthropic.ContentBlockParam[];
+  let historyText: string;
   if (imageBase64) {
     userContent = [
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageBase64 } },
@@ -57,7 +58,7 @@ async function handleChat(text, chatId, imageBase64 = null) {
 
   // Build messages: history + current message (don't add to history yet — wait for success)
   const history = getHistory(chatId);
-  const messages = [...history, { role: 'user', content: userContent }];
+  const messages: Anthropic.MessageParam[] = [...history, { role: 'user', content: userContent }];
 
   const response = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
@@ -92,7 +93,7 @@ When users ask what you can do or need help, explain these commands naturally. Y
     messages,
   });
 
-  const reply = response.content[0].text;
+  const reply = (response.content[0] as Anthropic.TextBlock).text;
   // Only add to history after successful API call (prevents orphaned user messages)
   addToHistory(chatId, 'user', historyText);
   addToHistory(chatId, 'assistant', reply);
@@ -100,7 +101,7 @@ When users ask what you can do or need help, explain these commands naturally. Y
   return reply;
 }
 
-function handleContext(chatId) {
+function handleContext(chatId: string): string {
   const history = getHistory(chatId);
   if (history.length === 0) {
     return 'No conversation history yet. Start chatting with /chat.';
@@ -115,7 +116,7 @@ function handleContext(chatId) {
   return `Conversation context (${history.length}/${MAX_HISTORY} messages):\n\n${lines.join('\n')}`;
 }
 
-function handleClear(chatId) {
+function handleClear(chatId: string): string {
   const history = getHistory(chatId);
   const count = history.length;
   histories.delete(chatId);
@@ -124,7 +125,7 @@ function handleClear(chatId) {
     : `Cleared ${count} messages from conversation history.`;
 }
 
-async function handleCompact(chatId) {
+async function handleCompact(chatId: string): Promise<string> {
   const history = getHistory(chatId);
   if (history.length < 4) {
     return 'Not enough history to compact.';
@@ -137,7 +138,7 @@ async function handleCompact(chatId) {
     messages: [{ role: 'user', content: history.map(m => `${m.role}: ${m.content}`).join('\n') }],
   });
 
-  const summary = response.content[0].text;
+  const summary = (response.content[0] as Anthropic.TextBlock).text;
   const oldCount = history.length;
 
   // Replace history with just the summary
@@ -149,4 +150,4 @@ async function handleCompact(chatId) {
   return `Compacted ${oldCount} messages into a summary:\n\n${summary}`;
 }
 
-module.exports = { handleChat, injectQueryContext, injectSaveContext, injectSearchContext, getHistory, handleContext, handleClear, handleCompact };
+export { handleChat, injectQueryContext, injectSaveContext, injectSearchContext, getHistory, handleContext, handleClear, handleCompact };

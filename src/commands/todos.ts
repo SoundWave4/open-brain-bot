@@ -1,4 +1,4 @@
-const { supabase } = require('../services/supabase');
+import { supabase } from '../services/supabase';
 
 async function handleTodos() {
   const { data, error } = await supabase
@@ -30,4 +30,4 @@ async function handleTodos() {
   return `*Action Items* (${items.length} total)\n\n${formatted}`;
 }
 
-module.exports = { handleTodos };
+export { handleTodos };

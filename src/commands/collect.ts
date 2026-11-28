@@ -1,7 +1,7 @@
-const { getRecentMessages } = require('../services/message-cache');
-const { handleChat } = require('./chat');
+import { getRecentMessages } from '../services/message-cache';
+import { handleChat } from './chat';
 
-async function handleCollect(prompt, chatId) {
+async function handleCollect(prompt: string, chatId: string): Promise<string> {
   try {
     const messages = getRecentMessages(chatId, 15);
 
@@ -18,8 +18,8 @@ async function handleCollect(prompt, chatId) {
     return await handleChat(fullPrompt, chatId);
   } catch (err) {
     console.error('[collect] Error:', err);
-    return `Collect failed: ${err.message}`;
+    return `Collect failed: ${(err as { message?: string }).message}`;
   }
 }
 
-module.exports = { handleCollect };
+export { handleCollect };

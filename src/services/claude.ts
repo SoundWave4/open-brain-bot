@@ -1,8 +1,9 @@
-const Anthropic = require('@anthropic-ai/sdk');
+import Anthropic from '@anthropic-ai/sdk';
+import type { ThoughtMetadata, Thought, ChatMessage } from '../types';
 
 const client = new Anthropic();
 
-async function extractMetadata(text) {
+async function extractMetadata(text: string): Promise<ThoughtMetadata> {
   const response = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 300,
@@ -25,15 +26,15 @@ Thought: "${text}"`,
     ],
   });
 
-  let json = response.content[0].text;
+  let json = (response.content[0] as Anthropic.TextBlock).text;
   // Strip markdown code fences if present
   json = json.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '');
-  return JSON.parse(json);
+  return JSON.parse(json) as ThoughtMetadata;
 }
 
-async function answerQuery(question, relevantThoughts) {
+async function answerQuery(question: string, relevantThoughts: Thought[]): Promise<string> {
   const context = relevantThoughts
-    .map((t) => `- [${t.author}, ${new Date(t.created_at).toLocaleDateString()}]: ${t.content}`)
+    .map((t: Thought) => `- [${t.author}, ${new Date(t.created_at).toLocaleDateString()}]: ${t.content}`)
     .join('\n');
 
   const response = await client.messages.create({
@@ -60,10 +61,10 @@ You answer questions based on the user's saved thoughts below. Be concise, frien
     ],
   });
 
-  return response.content[0].text;
+  return (response.content[0] as Anthropic.TextBlock).text;
 }
 
-async function expandSaveText(text, history) {
+async function expandSaveText(text: string, history: ChatMessage[]): Promise<string | null> {
   const recentHistory = history.slice(-10).map(m => `${m.role}: ${m.content}`).join('\n');
 
   const response = await client.messages.create({
@@ -82,9 +83,9 @@ Figure out what the user actually wants to save based on context. Return ONLY th
     ],
   });
 
-  const expanded = response.content[0].text.trim();
+  const expanded = (response.content[0] as Anthropic.TextBlock).text.trim();
   // Only use expanded if it's meaningfully longer
   return expanded.length > text.length ? expanded : null;
 }
 
-module.exports = { extractMetadata, answerQuery, expandSaveText };
+export { extractMetadata, answerQuery, expandSaveText };
