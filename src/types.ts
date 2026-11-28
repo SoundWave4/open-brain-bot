@@ -1,8 +1,5 @@
 // Shared shapes used across the bot. Types only: nothing here runs.
 
-/** The kinds of thought Claude can assign in extractMetadata. */
-export type ThoughtType = 'idea' | 'task' | 'decision' | 'question' | 'reference';
-
 /**
  * What extractMetadata gets back from Claude (parsed JSON).
  * Every field is optional because the model can leave one out,
