@@ -1,6 +1,6 @@
-const { supabase } = require('../services/supabase');
+import { supabase } from '../services/supabase';
 
-async function handleList(args) {
+async function handleList(args: string): Promise<string> {
   let limit = 5;
   if (args) {
     const num = parseInt(args, 10);
@@ -30,4 +30,4 @@ async function handleList(args) {
   return `*Recent thoughts* (${data.length})\n\n${formatted}`;
 }
 
-module.exports = { handleList };
+export { handleList };

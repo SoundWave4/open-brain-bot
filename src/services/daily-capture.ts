@@ -1,12 +1,16 @@
 // src/services/daily-capture.js
-const Anthropic = require('@anthropic-ai/sdk');
-const { getActiveDailyChats, getDailyMessages, clearDailyMessages, saveThought } = require('./supabase');
-const { extractMetadata } = require('./claude');
-const { generateEmbedding } = require('./embeddings');
+import Anthropic from '@anthropic-ai/sdk';
+import { getActiveDailyChats, getDailyMessages, clearDailyMessages, saveThought } from './supabase';
+import { extractMetadata } from './claude';
+import { generateEmbedding } from './embeddings';
+import type { DailyMessage } from '../types';
+
+/** Sends a WhatsApp text message to a chat. */
+type SendFunction = (chatId: string, text: string) => Promise<unknown>;
 
 const client = new Anthropic();
 
-async function extractDailyThoughts(messages) {
+async function extractDailyThoughts(messages: DailyMessage[]): Promise<string[]> {
   const transcript = messages
     .map(m => `[${m.author}]: ${m.text}`)
     .join('\n');
@@ -25,12 +29,12 @@ ${transcript}`,
     }],
   });
 
-  let json = response.content[0].text;
+  let json = (response.content[0] as Anthropic.TextBlock).text;
   json = json.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '');
-  return JSON.parse(json);
+  return JSON.parse(json) as string[];
 }
 
-async function runDailyCapture(sendMessage) {
+async function runDailyCapture(sendMessage: SendFunction): Promise<void> {
   console.log(`[${new Date().toISOString()}] Running daily auto-capture...`);
 
   const chatIds = await getActiveDailyChats();
@@ -76,7 +80,7 @@ async function runDailyCapture(sendMessage) {
       const summary = `*Daily Capture* -- Saved ${savedPreviews.length} thoughts from today:\n\n${savedPreviews.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
       await sendMessage(chatId, summary);
     } catch (err) {
-      console.error(`[daily-capture] Error processing chat ${chatId}:`, err.message);
+      console.error(`[daily-capture] Error processing chat ${chatId}:`, (err as { message?: string }).message);
     }
 
     await clearDailyMessages(chatId);
@@ -85,16 +89,16 @@ async function runDailyCapture(sendMessage) {
   console.log(`[${new Date().toISOString()}] Daily auto-capture complete.`);
 }
 
-let sendFn = null;
+let sendFn: SendFunction | null = null;
 
-function setSendFunction(fn) {
+function setSendFunction(fn: SendFunction): void {
   sendFn = fn;
 }
 
-function startDailyCaptureScheduler() {
+function startDailyCaptureScheduler(): void {
   console.log('[daily-capture] Scheduler started (4:00 AM Europe/Berlin)');
 
-  let lastRunDate = null;
+  let lastRunDate: string | null = null;
 
   setInterval(() => {
     const berlinTime = new Date().toLocaleString('en-US', { timeZone: 'Europe/Berlin' });
@@ -109,11 +113,11 @@ function startDailyCaptureScheduler() {
         console.log('[daily-capture] No send function set, skipping');
         return;
       }
-      runDailyCapture(sendFn).catch(err => {
+      runDailyCapture(sendFn).catch((err: Error) => {
         console.error('[daily-capture] Failed:', err.message);
       });
     }
   }, 60000); // check every minute
 }
 
-module.exports = { startDailyCaptureScheduler, setSendFunction, runDailyCapture };
+export { startDailyCaptureScheduler, setSendFunction, runDailyCapture };

@@ -1,9 +1,9 @@
-const { extractMetadata, expandSaveText } = require('../services/claude');
-const { generateEmbedding } = require('../services/embeddings');
-const { saveThought } = require('../services/supabase');
-const { getHistory } = require('./chat');
+import { extractMetadata, expandSaveText } from '../services/claude';
+import { generateEmbedding } from '../services/embeddings';
+import { saveThought } from '../services/supabase';
+import { getHistory } from './chat';
 
-async function handleSave(text, author, groupId) {
+async function handleSave(text: string, author: string, groupId: string): Promise<string> {
   // If the text is vague/short and there's chat history, use Claude to expand it
   let contentToSave = text;
   const history = getHistory(groupId);
@@ -35,4 +35,4 @@ async function handleSave(text, author, groupId) {
   return `Saved!\nType: ${metadata.type || 'idea'}\nTopics: ${topicsStr}\nAction items: ${actionsStr}\n\n"${preview}"`;
 }
 
-module.exports = { handleSave };
+export { handleSave };

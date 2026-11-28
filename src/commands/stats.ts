@@ -1,4 +1,5 @@
-const { supabase } = require('../services/supabase');
+import { supabase } from '../services/supabase';
+import type { Thought } from '../types';
 
 async function handleStats() {
   const { count: total } = await supabase
@@ -15,9 +16,9 @@ async function handleStats() {
     .from('thoughts')
     .select('topics, type, author');
 
-  const topicCounts = {};
-  const typeCounts = {};
-  const authorCounts = {};
+  const topicCounts: Record<string, number> = {};
+  const typeCounts: Record<string, number> = {};
+  const authorCounts: Record<string, number> = {};
 
   for (const t of thoughts || []) {
     if (t.topics) {
@@ -65,4 +66,4 @@ ${typeBreakdown}
 ${topSavers}`;
 }
 
-module.exports = { handleStats };
+export { handleStats };

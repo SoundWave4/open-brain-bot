@@ -1,16 +1,16 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion, downloadMediaMessage, generateMessageIDV2 } = require('@whiskeysockets/baileys');
-const { useSupabaseAuthState } = require('./services/auth-store');
-const { parseCommand } = require('./utils/parser');
-const { handleSave } = require('./commands/save');
-const { handleQuery } = require('./commands/query');
-const { handleChat, injectQueryContext, injectSaveContext, injectSearchContext, handleContext, handleClear, handleCompact } = require('./commands/chat');
-const { handleEdit } = require('./commands/edit');
-const { handleCollect } = require('./commands/collect');
-const { handleSearch } = require('./commands/search');
-const { handleStats } = require('./commands/stats');
-const { handleTodos } = require('./commands/todos');
-const { handleList } = require('./commands/list');
-const { cacheMessage, getMessage } = require('./services/message-cache');
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion, downloadMediaMessage, generateMessageIDV2 } from '@whiskeysockets/baileys';
+import { useSupabaseAuthState } from './services/auth-store';
+import { parseCommand } from './utils/parser';
+import { handleSave } from './commands/save';
+import { handleQuery } from './commands/query';
+import { handleChat, injectQueryContext, injectSaveContext, injectSearchContext, handleContext, handleClear, handleCompact } from './commands/chat';
+import { handleEdit } from './commands/edit';
+import { handleCollect } from './commands/collect';
+import { handleSearch } from './commands/search';
+import { handleStats } from './commands/stats';
+import { handleTodos } from './commands/todos';
+import { handleList } from './commands/list';
+import { cacheMessage, getMessage } from './services/message-cache';
 
 // Phone numbers live in .env so they never end up in the repo.
 // BOT_PHONE_NUMBER: the bot's own number (digits only, with country code)
@@ -35,18 +35,18 @@ if (ALLOWED_NUMBERS.size === 0) console.warn('[CONFIG] ALLOWED_NUMBERS is empty 
 const botSentIds = new Set();
 const MAX_BOT_SENT_IDS = 1000;
 
-function rememberBotMessage(id) {
+function rememberBotMessage(id: string): void {
   botSentIds.add(id);
   if (botSentIds.size > MAX_BOT_SENT_IDS) {
-    botSentIds.delete(botSentIds.values().next().value);
+    botSentIds.delete(botSentIds.values().next().value!);
   }
 }
 
 // Rate limiting: 1 command per 5 seconds per user
-const rateLimitMap = new Map();
+const rateLimitMap = new Map<string, number>();
 const RATE_LIMIT_MS = 5000;
 
-function isRateLimited(sender) {
+function isRateLimited(sender: string): boolean {
   const now = Date.now();
   const last = rateLimitMap.get(sender);
   if (last && now - last < RATE_LIMIT_MS) return true;
@@ -54,14 +54,14 @@ function isRateLimited(sender) {
   return false;
 }
 
-function log(type, sender, text, durationMs) {
+function log(type: string, sender: string, text: string, durationMs?: number): void {
   const ts = new Date().toISOString();
   const preview = text.length > 80 ? text.slice(0, 80) + '...' : text;
   const duration = durationMs ? ` (${durationMs}ms)` : '';
   console.log(`[${ts}] [${type}] ${sender}: ${preview}${duration}`);
 }
 
-async function startWhatsApp() {
+async function startWhatsApp(): Promise<void> {
   // Use Supabase for auth on Railway, local files for dev
   const useSupabase = process.env.RAILWAY_ENVIRONMENT || process.env.USE_SUPABASE_AUTH;
   const { state, saveCreds } = useSupabase
@@ -103,14 +103,14 @@ async function startWhatsApp() {
           console.log('  > Link with phone number instead');
           console.log('========================================\n');
         } catch (err) {
-          console.error('Failed to request pairing code:', err.message);
+          console.error('Failed to request pairing code:', (err as { message?: string }).message);
           pairingCodeRequested = false;
         }
       }, 5000);
     }
 
     if (connection === 'close') {
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const statusCode = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       console.log(`[${new Date().toISOString()}] Connection closed. Status: ${statusCode}. Reconnecting: ${shouldReconnect}`);
       if (shouldReconnect) {
@@ -138,27 +138,27 @@ async function startWhatsApp() {
         if (!ALLOWED_NUMBERS.has(reactorNumber)) continue;
 
         // Look up the original message in cache
-        const originalMsgId = reaction.key.id;
-        const originalChatId = reaction.key.remoteJid;
+        const originalMsgId = reaction.key!.id!;
+        const originalChatId = reaction.key!.remoteJid!;
         const cached = getMessage(originalChatId, originalMsgId);
         if (!cached) {
-          await sock.sendMessage(msg.key.remoteJid, { text: 'Could not find that message in my cache. I can only react-save messages sent in the last 24 hours.' });
+          await sock.sendMessage(msg.key.remoteJid!, { text: 'Could not find that message in my cache. I can only react-save messages sent in the last 24 hours.' });
           continue;
         }
 
         if (isRateLimited(reactorNumber)) {
-          await sock.sendMessage(msg.key.remoteJid, { text: 'Slow down! Wait a few seconds between commands.' });
+          await sock.sendMessage(msg.key.remoteJid!, { text: 'Slow down! Wait a few seconds between commands.' });
           continue;
         }
 
         const start = Date.now();
         try {
-          const reply = await handleSave(cached.text, cached.author, msg.key.remoteJid);
-          await sock.sendMessage(msg.key.remoteJid, { text: reply });
+          const reply = await handleSave(cached.text, cached.author, msg.key.remoteJid!);
+          await sock.sendMessage(msg.key.remoteJid!, { text: reply });
           log('react-save', cached.author, cached.text, Date.now() - start);
         } catch (err) {
-          console.error(`[${new Date().toISOString()}] React-save error:`, err.message);
-          await sock.sendMessage(msg.key.remoteJid, { text: 'Something went wrong saving that message.' });
+          console.error(`[${new Date().toISOString()}] React-save error:`, (err as { message?: string }).message);
+          await sock.sendMessage(msg.key.remoteJid!, { text: 'Something went wrong saving that message.' });
         }
         continue;
       }
@@ -170,20 +170,20 @@ async function startWhatsApp() {
       const hasImage = !!msg.message.imageMessage;
 
       // Cache recent messages in memory only (for emoji-react lookups and /collect)
-      const cacheAuthor = msg.pushName || msg.key.participant || msg.key.remoteJid;
+      const cacheAuthor = (msg.pushName || msg.key.participant || msg.key.remoteJid)!;
       const isBotReply = msg.key.fromMe && botSentIds.has(msg.key.id);
       if (text && !isBotReply) {
-        cacheMessage(msg.key.remoteJid, msg.key.id, { text, author: cacheAuthor });
+        cacheMessage(msg.key.remoteJid!, msg.key.id!, { text, author: cacheAuthor });
       }
 
       const parsed = parseCommand(text);
       if (!parsed) continue;
 
-      const sender = msg.pushName || msg.key.participant || msg.key.remoteJid;
-      const groupId = msg.key.remoteJid;
+      const sender = (msg.pushName || msg.key.participant || msg.key.remoteJid)!;
+      const groupId = msg.key.remoteJid!;
 
       // Check if sender is allowed
-      let senderNumber;
+      let senderNumber: string;
       if (msg.key.fromMe) {
         senderNumber = PHONE_NUMBER;
       } else {
@@ -226,7 +226,7 @@ async function startWhatsApp() {
               const buffer = await downloadMediaMessage(msg, 'buffer', {});
               imageBase64 = buffer.toString('base64');
             } catch (err) {
-              console.error('Failed to download image:', err.message);
+              console.error('Failed to download image:', (err as { message?: string }).message);
             }
           }
           const reply = await handleChat(parsed.text, groupId, imageBase64);
@@ -271,11 +271,11 @@ async function startWhatsApp() {
           log('collect', sender, parsed.text, Date.now() - start);
         }
       } catch (err) {
-        console.error(`[${new Date().toISOString()}] Error:`, err.message);
+        console.error(`[${new Date().toISOString()}] Error:`, (err as { message?: string }).message);
         await sock.sendMessage(groupId, { text: 'Something went wrong. Try again.' });
       }
     }
   });
 }
 
-module.exports = { startWhatsApp };
+export { startWhatsApp };

@@ -4,7 +4,8 @@
 A WhatsApp bot that acts as a shared "second brain" for a friend group. Users save thoughts, ask questions, chat with AI, and search the web — all from WhatsApp.
 
 ## Tech Stack
-- **Runtime:** Node.js (CommonJS)
+- **Language:** TypeScript, strict mode. `tsc` compiles `src/` to `dist/` (CommonJS output)
+- **Runtime:** Node.js
 - **WhatsApp:** Baileys v7 (`@whiskeysockets/baileys`) — pairing code method, not QR
 - **AI:** Claude Haiku 4.5 (`claude-haiku-4-5-20251001`) for chat, metadata extraction, query answers
 - **Embeddings:** OpenAI `text-embedding-ada-002` (1536 dimensions)
@@ -15,30 +16,32 @@ A WhatsApp bot that acts as a shared "second brain" for a friend group. Users sa
 ## Project Structure
 ```
 src/
-  index.js              # Entry point (loads dotenv, calls startWhatsApp)
-  whatsapp.js           # Baileys socket, message routing, auth, rate limiting
+  index.ts              # Entry point (loads dotenv, calls startWhatsApp)
+  whatsapp.ts           # Baileys socket, message routing, auth, rate limiting
   commands/
-    chat.js             # /chat — conversation with Claude (supports images)
-    save.js             # /save — save thoughts with smart context expansion
-    query.js            # /ask — semantic search over saved thoughts
-    search.js           # /search — Brave web search + Claude summary
-    edit.js             # /edit — modify last saved thought
-    stats.js            # /stats — brain analytics (totals, topics, types, savers)
-    todos.js            # /todos — list action items from saved thoughts
-    list.js             # /list — browse recent thoughts
+    chat.ts             # /chat — conversation with Claude (supports images)
+    save.ts             # /save — save thoughts with smart context expansion
+    query.ts            # /ask — semantic search over saved thoughts
+    search.ts           # /search — Brave web search + Claude summary
+    edit.ts             # /edit — modify last saved thought
+    stats.ts            # /stats — brain analytics (totals, topics, types, savers)
+    todos.ts            # /todos — list action items from saved thoughts
+    list.ts             # /list — browse recent thoughts
   services/
-    claude.js           # Claude API: extractMetadata, answerQuery, expandSaveText
-    supabase.js         # Supabase client, saveThought, match_thoughts RPC, daily_messages helpers
-    embeddings.js       # OpenAI embeddings (text-embedding-ada-002)
-    brave.js            # Brave Search API wrapper
-    auth-store.js       # Supabase-backed auth state for Baileys
-    message-cache.js    # In-memory message cache for emoji-react lookups (200/chat, 24h TTL)
-    daily-capture.js    # Daily auto-capture scheduler (4 AM Berlin) + Claude analysis
+    claude.ts           # Claude API: extractMetadata, answerQuery, expandSaveText
+    supabase.ts         # Supabase client, saveThought, match_thoughts RPC, daily_messages helpers
+    embeddings.ts       # OpenAI embeddings (text-embedding-ada-002)
+    brave.ts            # Brave Search API wrapper
+    auth-store.ts       # Supabase-backed auth state for Baileys
+    message-cache.ts    # In-memory message cache for emoji-react lookups (200/chat, 24h TTL)
+    daily-capture.ts    # Daily auto-capture scheduler (4 AM Berlin) + Claude analysis
   utils/
-    parser.js           # Command parser (/save, /ask, /chat, /search, /edit, /stats, /todos, /list, /context, /clear, /compact)
-  mcp-server.js         # Standalone MCP server for Claude Desktop / Claude Code
-scripts/
-  import-guide.js       # Bulk import markdown docs into brain (splits into chunks)
+    parser.ts           # Command parser (/save, /ask, /chat, /search, /edit, /stats, /todos, /list, /context, /clear, /compact)
+  types.ts              # Shared types: Thought, ChatMessage, ParsedCommand, ThoughtMetadata, ...
+  mcp-server.ts         # Standalone MCP server for Claude Desktop / Claude Code
+  migrate-auth.ts       # One-time: copy local auth_info_baileys into Supabase
+  import-guide.ts       # Bulk import markdown docs into brain (splits into chunks)
+dist/                   # Compiled JavaScript (generated, gitignored)
 ```
 
 ## Delegating to Gemini — the subagent pattern
@@ -53,7 +56,7 @@ When Opus would otherwise spawn a Sonnet/Haiku Claude subagent, delegate to Gemi
 
 **Inline Bash call (most jobs):**
 ```bash
-gemini -p "Read src/services/claude.js and list every exported function with a one-line purpose." -m gemini-3.1-flash-preview
+gemini -p "Read src/services/claude.ts and list every exported function with a one-line purpose." -m gemini-3.1-flash-preview
 ```
 Flags: `-p` non-interactive, `-m` pins model, `--approval-mode auto_edit` **required** whenever the prompt writes/edits files (otherwise the call hangs waiting for approval). `-y`/`--yolo` only when shell access is also needed.
 
@@ -97,11 +100,11 @@ Small model's job = extraction (low judgment). Big model's job = decision (high 
 
 ### Context Injection
 Every command injects its results into the per-chat in-memory history so `/chat` can reference them:
-- `injectSaveContext()`, `injectQueryContext()`, `injectSearchContext()` in `chat.js`
+- `injectSaveContext()`, `injectQueryContext()`, `injectSearchContext()` in `chat.ts`
 - History is keyed by `remoteJid` (group/chat ID), max 20 messages
 
 ### Smart Save
-When `/save` text is vague (<=8 words), `expandSaveText()` in `claude.js` uses recent chat history to infer what the user actually meant.
+When `/save` text is vague (<=8 words), `expandSaveText()` in `claude.ts` uses recent chat history to infer what the user actually meant.
 
 ### WhatsApp LID Format
 WhatsApp uses LID (Linked ID) format for participant IDs in groups, not phone numbers. When adding new users to `ALLOWED_NUMBERS` in `.env`, you must add BOTH the phone number AND the LID. Check Railway logs for the user's LID when they first message.
@@ -110,8 +113,11 @@ WhatsApp uses LID (Linked ID) format for participant IDs in groups, not phone nu
 
 ### Run locally
 ```bash
-npm start
+npm start          # runs `tsc` first (prestart), then node dist/index.js
+npm run typecheck  # type errors only, no output files
 ```
+Edit the `.ts` files in `src/`; `dist/` is generated and can be deleted anytime.
+Every module that reads `process.env` at load time depends on `import 'dotenv/config'` being the first import in each entry file (`index.ts`, `mcp-server.ts`, `migrate-auth.ts`, `import-guide.ts`).
 Requires `.env` with: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `BRAVE_API_KEY`, `BOT_PHONE_NUMBER`, `ALLOWED_NUMBERS` (see `.env.example`). Phone numbers stay in `.env` so they never reach the repo.
 
 ### Deploy
@@ -131,7 +137,7 @@ React to any message with the brain emoji to save it. The bot caches the last 20
 At 4:00 AM Berlin time, the bot analyzes all non-command messages from the day. If a chat had 5+ messages, Claude picks the 3-5 most interesting things and auto-saves them. Messages are stored in the `daily_messages` Supabase table for persistence across restarts.
 
 ## MCP Server
-`src/mcp-server.js` is a standalone MCP server that exposes the brain to Claude Desktop and Claude Code. It runs as a separate process (not part of the WhatsApp bot). Tools: `search_thoughts`, `capture_thought`, `list_thoughts`, `thought_stats`. Configure in Claude Desktop config and Claude Code settings.
+`src/mcp-server.ts` (run with `npm run mcp`, or `node dist/mcp-server.js` after a build) is a standalone MCP server that exposes the brain to Claude Desktop and Claude Code. It runs as a separate process (not part of the WhatsApp bot). Tools: `search_thoughts`, `capture_thought`, `list_thoughts`, `thought_stats`. Configure in Claude Desktop config and Claude Code settings.
 
 ## When Reviewing or Auditing Code
 
@@ -148,6 +154,7 @@ Switch gears. Reviews require a different energy than writing code — be thorou
 - All AI calls use `claude-haiku-4-5-20251001` — do not change model without asking
 - Keep WhatsApp responses concise — this is a chat bot, not an essay writer
 - Never store API keys in code — use `.env` only
-- Rate limit: 1 command per 5 seconds per user (in `whatsapp.js`)
-- Max message length: 2000 chars (enforced in `parser.js`)
+- Rate limit: 1 command per 5 seconds per user (in `whatsapp.ts`)
+- Max message length: 2000 chars (enforced in `parser.ts`)
+- TypeScript strict mode stays on; prefer a real type over `any`. Shared shapes go in `src/types.ts`
 - Auth state is stored in Supabase `auth_state` table (not local files) for Railway persistence

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-28 — Migrated to TypeScript
+
+- All source files are now TypeScript in strict mode; `npm start` compiles to `dist/` and runs it
+- Shared types in `src/types.ts`: `Thought`, `NewThought`, `ChatMessage`, `ParsedCommand`, `ThoughtMetadata` and more
+- `scripts/import-guide.js` moved to `src/import-guide.ts` so it builds with the rest
+- No behavior changes: same commands, Supabase schema and prompts
+
 ## 2026-11-27 — Phone numbers moved to .env
 
 - The bot's own number and the allowed-users list now come from `BOT_PHONE_NUMBER` and `ALLOWED_NUMBERS` in `.env` instead of `src/whatsapp.js`

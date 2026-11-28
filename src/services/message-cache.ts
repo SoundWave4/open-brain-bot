@@ -1,24 +1,26 @@
 // src/services/message-cache.js
+import type { CachedMessage } from '../types';
+
 const MAX_MESSAGES_PER_CHAT = 200;
 const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-const cache = new Map(); // chatId -> Map(msgId -> { text, author, chatId, timestamp })
+const cache = new Map<string, Map<string, CachedMessage>>(); // chatId -> Map(msgId -> { text, author, chatId, timestamp })
 
-function cacheMessage(chatId, msgId, data) {
+function cacheMessage(chatId: string, msgId: string, data: { text: string; author: string }): void {
   if (!cache.has(chatId)) {
     cache.set(chatId, new Map());
   }
-  const chatCache = cache.get(chatId);
+  const chatCache = cache.get(chatId)!;
   chatCache.set(msgId, { ...data, timestamp: Date.now() });
 
   // Evict oldest if over limit
   if (chatCache.size > MAX_MESSAGES_PER_CHAT) {
-    const oldest = chatCache.keys().next().value;
+    const oldest = chatCache.keys().next().value!;
     chatCache.delete(oldest);
   }
 }
 
-function getMessage(chatId, msgId) {
+function getMessage(chatId: string, msgId: string): CachedMessage | null {
   const chatCache = cache.get(chatId);
   if (!chatCache) return null;
   const msg = chatCache.get(msgId);
@@ -43,11 +45,11 @@ setInterval(() => {
   }
 }, 60 * 60 * 1000);
 
-function getRecentMessages(chatId, count = 15) {
+function getRecentMessages(chatId: string, count = 15): CachedMessage[] {
   const chatCache = cache.get(chatId);
   if (!chatCache) return [];
   const now = Date.now();
-  const messages = [];
+  const messages: CachedMessage[] = [];
   for (const [msgId, msg] of chatCache) {
     if (now - msg.timestamp <= MESSAGE_TTL_MS) {
       messages.push(msg);
@@ -57,4 +59,4 @@ function getRecentMessages(chatId, count = 15) {
   return messages.slice(-count);
 }
 
-module.exports = { cacheMessage, getMessage, getRecentMessages };
+export { cacheMessage, getMessage, getRecentMessages };

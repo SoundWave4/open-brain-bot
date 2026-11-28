@@ -18,6 +18,7 @@ Built by Sound Wave with Claude Code.
 
 | Part | Choice |
 |------|--------|
+| Language | TypeScript (strict mode), compiled with `tsc` |
 | Runtime | Node.js |
 | WhatsApp | [Baileys v7](https://github.com/WhiskeySockets/Baileys), pairing-code login |
 | AI | Claude Haiku 4.5: chat, metadata extraction, answers |
@@ -32,23 +33,23 @@ Built by Sound Wave with Claude Code.
 WhatsApp group
      │  messages
      ▼
-whatsapp.js ── allowlist check, rate limit (1 command / 5 s), command routing
+whatsapp.ts ── allowlist check, rate limit (1 command / 5 s), command routing
      │
-     ├─ /save ──► claude.js (extract type, topics, people, action items)
-     │              └─► embeddings.js (OpenAI) ──► Supabase `thoughts` (pgvector)
+     ├─ /save ──► claude.ts (extract type, topics, people, action items)
+     │              └─► embeddings.ts (OpenAI) ──► Supabase `thoughts` (pgvector)
      │
-     ├─ /ask ───► embeddings.js ──► Supabase `match_thoughts` RPC (HNSW, cosine)
-     │              └─► claude.js answers from the matching thoughts
+     ├─ /ask ───► embeddings.ts ──► Supabase `match_thoughts` RPC (HNSW, cosine)
+     │              └─► claude.ts answers from the matching thoughts
      │
      ├─ /chat ──► Claude with the last 20 messages of this chat
-     ├─ /search ► brave.js ──► Claude summary
-     └─ 🧠 react ► message-cache.js (last 200 messages per chat, 24 h) ──► save flow
+     ├─ /search ► brave.ts ──► Claude summary
+     └─ 🧠 react ► message-cache.ts (last 200 messages per chat, 24 h) ──► save flow
 ```
 
 - **Shared context:** every command writes its result into the chat's memory, so `/chat` can talk about what was just saved, asked or searched.
 - **Smart save:** a short, vague save like "/save that idea" is expanded with recent chat history so the thought makes sense later.
 - **Login survives restarts:** the WhatsApp session is stored in a Supabase table instead of local files, so a redeploy doesn't need a new login.
-- **MCP server:** `src/mcp-server.js` lets Claude Desktop and Claude Code search and add to the same brain.
+- **MCP server:** `src/mcp-server.ts` lets Claude Desktop and Claude Code search and add to the same brain.
 
 ## Commands
 
@@ -80,8 +81,18 @@ whatsapp.js ── allowlist check, rate limit (1 command / 5 s), command routin
 ```bash
 npm install
 cp .env.example .env   # add your keys, the bot's number and the allowed numbers
-npm start              # prints a pairing code to enter in WhatsApp
+npm start              # compiles TypeScript to dist/, then prints a pairing code to enter in WhatsApp
 ```
+
+Other scripts:
+
+| Script | What it does |
+|--------|--------------|
+| `npm run build` | Compile `src/` to `dist/` |
+| `npm run typecheck` | Check types without writing files |
+| `npm run mcp` | Build and start the MCP server |
+
+The main data shapes (`Thought`, `ChatMessage`, `ParsedCommand`, `ThoughtMetadata`) live in `src/types.ts`.
 
 Supabase needs a `thoughts` table with a `vector(1536)` column, the `match_thoughts` function, an `auth_state` table and a `daily_messages` table.
 

@@ -1,9 +1,10 @@
-const Anthropic = require('@anthropic-ai/sdk');
-const { webSearch } = require('../services/brave');
+import Anthropic from '@anthropic-ai/sdk';
+import { webSearch } from '../services/brave';
+import type { WebResult } from '../types';
 
 const client = new Anthropic();
 
-async function handleSearch(query) {
+async function handleSearch(query: string): Promise<string> {
   const results = await webSearch(query);
 
   if (results.length === 0) {
@@ -11,7 +12,7 @@ async function handleSearch(query) {
   }
 
   const context = results
-    .map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.description}`)
+    .map((r: WebResult, i: number) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.description}`)
     .join('\n\n');
 
   const response = await client.messages.create({
@@ -34,7 +35,7 @@ Rules:
     ],
   });
 
-  return response.content[0].text;
+  return (response.content[0] as Anthropic.TextBlock).text;
 }
 
-module.exports = { handleSearch };
+export { handleSearch };
